@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Painel — Capturas</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background: #f5f6f8; color: #202124; padding: 20px;
+  }
+  h1 { font-size: 22px; margin-bottom: 8px; }
+  .status { font-size: 13px; color: #5f6368; margin-bottom: 20px; }
+  .stats { display: flex; gap: 12px; margin-bottom: 20px; flex-wrap: wrap; }
+  .stat {
+    background: #fff; border: 1px solid #dadce0; border-radius: 8px;
+    padding: 14px 18px; flex: 1; min-width: 110px;
+  }
+  .stat .num { font-size: 26px; font-weight: 500; color: #1a73e8; }
+  .stat .lbl { font-size: 12px; color: #5f6368; margin-top: 4px; }
+  .toolbar { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+  input[type="search"] {
+    flex: 1; min-width: 160px; padding: 10px 14px;
+    border: 1px solid #dadce0; border-radius: 4px; font-size: 15px;
+  }
+  button {
+    padding: 10px 16px; background: #1a73e8; color: #fff;
+    border: none; border-radius: 4px; font-size: 14px; cursor: pointer;
+  }
+  .wrap {
+    background: #fff; border: 1px solid #dadce0;
+    border-radius: 8px; overflow-x: auto;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    background: #f8f9fa; padding: 10px; text-align: left;
+    font-weight: 500; color: #5f6368; border-bottom: 1px solid #dadce0;
+    white-space: nowrap;
+  }
+  td { padding: 10px; border-bottom: 1px solid #f1f3f4; vertical-align: top; }
+  .cripto {
+    font-family: monospace; font-size: 11px; color: #9aa0a6;
+    max-width: 150px; overflow: hidden;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .vazio { text-align: center; padding: 50px 20px; color: #5f6368; }
+</style>
+</head>
+<body>
+
+<h1>📊 Painel de Capturas</h1>
+<div class="status" id="status">Carregando…</div>
+
+<div class="stats">
+  <div class="stat"><div class="num" id="stTotal">—</div><div class="lbl">Total</div></div>
+  <div class="stat"><div class="num" id="stHoje">—</div><div class="lbl">Hoje</div></div>
+  <div class="stat"><div class="num" id="stMob">—</div><div class="lbl">Mobile</div></div>
+</div>
+
+<div class="toolbar">
+  <input type="search" id="busca" placeholder="Buscar por e-mail…">
+  <button id="atualizar">↻</button>
+  <button id="exportar">⬇ CSV</button>
+</div>
+
+<div class="wrap">
+  <table>
+    <thead>
+      <tr>
+        <th>ID</th><th>E-mail</th><th>Senha</th><th>Data</th><th>Device</th><th>Origem</th>
+      </tr>
+    </thead>
+    <tbody id="tbody">
+      <tr><td colspan="6" class="vazio">Carregando…</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<script>
+(function () {
+  var todos = [];
+  var tbody = document.getElementById('tbody');
+  var st = document.getElementById('status');
+
+  function carregar() {
+    st.textContent = 'Carregando…';
+    fetch('/api/listar')
+      .then(function(r){ return r.json(); })
+      .then(function(d) {
+        todos = d.registros || [];
+        render(todos);
+        stats(todos);
+        st.textContent = 'Atualizado ' + new Date().toLocaleTimeString('pt-BR');
+      })
+      .catch(function(e) {
+        tbody.innerHTML = '<tr><td colspan="6" class="vazio">Erro: ' + e.message + '</td></tr>';
+        st.textContent = 'Erro';
+      });
+  }
+
+  function render(regs) {
+    if (!regs.length) {
+      tbody.innerHTML = '<tr><td colspan="6" class="vazio">Nenhuma captura.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = regs.map(function(r) {
+      var m = /mobile|android|iphone|ipad/i.test(r.dispositivo || '');
+      return '<tr>' +
+        '<td>' + esc((r.id||'').slice(0,10)) + '</td>' +
+        '<td><b>' + esc(r.email) + '</b></td>' +
+        '<td class="cripto">' + esc((r.senha||'').slice(0,24)) + '…</td>' +
+        '<td>' + fmt(r.data) + '</td>' +
+        '<td>' + (m ? '📱' : '💻') + '</td>' +
+        '<td>' + esc((r.origem||'—').slice(0,30)) + '</td>' +
+      '</tr>';
+    }).join('');
+  }
+
+  function stats(regs) {
+    document.getElementById('stTotal').textContent = regs.length;
+    var hoje = new Date().toDateString();
+    document.getElementById('stHoje').textContent =
+      regs.filter(function(r){ return r.data && new Date(r.data).toDateString() === hoje; }).length;
+    document.getElementById('stMob').textContent =
+      regs.filter(function(r){ return /mobile|android|iphone|ipad/i.test(r.dispositivo||''); }).length;
+  }
+
+  document.getElementById('busca').addEventListener('input', function () {
+    var t = this.value.toLowerCase().trim();
+    render(todos.filter(function(r){ return (r.email||'').toLowerCase().indexOf(t) !== -1; }));
+  });
+
+  document.getElementById('atualizar').addEventListener('click', carregar);
+
+  document.getElementById('exportar').addEventListener('click', function () {
+    if (!todos.length) { alert('Nada para exportar'); return; }
+    var csv = 'ID,Email,Senha_Cripto,IV,Data,Dispositivo,Origem,IP\n';
+    csv += todos.map(function(r){
+      return [r.id,r.email,r.senha,r.iv,r.data,r.dispositivo,r.origem,r.ip]
+        .map(function(v){ return '"' + String(v||'').replace(/"/g,'""') + '"'; }).join(',');
+    }).join('\n');
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+    a.download = 'capturas.csv';
+    a.click();
+  });
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function(c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+
+  function fmt(iso) {
+    if (!iso) return '—';
+    var d = new Date(iso);
+    return d.toLocaleDateString('pt-BR') + ' ' +
+           d.toLocaleTimeString('pt-BR', {hour:'2-digit', minute:'2-digit'});
+  }
+
+  carregar();
+  setInterval(carregar, 60000);
+})();
+</script>
+
+</body>
+</html>
