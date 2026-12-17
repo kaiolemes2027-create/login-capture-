@@ -16,7 +16,7 @@ module.exports = async function handler(req, res) {
   try {
     const r = await sheetsClient().spreadsheets.values.get({
       spreadsheetId: process.env.SHEET_ID,
-      range: 'Capturas!A2:H1000'
+      range: '!A2:H1000'
     });
 
     const rows = r.data.values || [];
