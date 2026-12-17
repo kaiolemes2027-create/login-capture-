@@ -35,7 +35,7 @@ module.exports = async function handler(req, res) {
 
     await sheetsClient().spreadsheets.values.append({
       spreadsheetId: process.env.SHEET_ID,
-      range: 'Capturas!A:H',
+      range: '!A:H',
       valueInputOption: 'USER_ENTERED',
       resource: {
         values: [[
